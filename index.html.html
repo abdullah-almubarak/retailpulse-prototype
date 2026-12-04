@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetailPulse — Interactive Multimodal Prototype (CS1352)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --teal: #14b8a6;
+    --amber: #f59e0b;
+    --rose: #ef4444;
+    --blue: #3b82f6;
+    --watch-bg: #090d16;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header {
+    background: #020617; border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { margin: 0; font-size: 18px; color: var(--teal); letter-spacing: 0.4px; }
+  header span { font-size: 13px; color: var(--muted); }
+  .main-grid {
+    display: grid; grid-template-columns: 320px 1fr 330px; gap: 20px;
+    padding: 20px 24px; flex: 1; max-width: 1400px; margin: 0 auto; width: 100%;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .card h2 {
+    margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 8px;
+  }
+  .btn {
+    background: #334155; color: var(--text); border: 1px solid #475569;
+    padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    font-weight: 600; text-align: left; transition: all 0.15s;
+  }
+  .btn:hover { background: #475569; }
+  .btn-primary { background: var(--teal); color: #042f2e; border-color: var(--teal); }
+  .btn-primary:hover { background: #0d9488; color: #fff; }
+  .btn-amber { background: rgba(245, 158, 11, 0.18); border-color: var(--amber); color: #fcd34d; }
+  .btn-amber:hover { background: rgba(245, 158, 11, 0.3); }
+  .btn-rose { background: rgba(239, 68, 68, 0.18); border-color: var(--rose); color: #fca5a5; }
+  .btn-rose:hover { background: rgba(239, 68, 68, 0.3); }
+  .btn-blue { background: rgba(59, 130, 246, 0.18); border-color: var(--blue); color: #93c5fd; }
+
+  /* Center Watch Stage */
+  .stage {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+    border: 1px solid var(--border); border-radius: 16px; padding: 24px; position: relative;
+  }
+  .watch-strap-top, .watch-strap-bottom {
+    width: 150px; height: 42px; background: #1e293b; border: 1px solid #334155;
+  }
+  .watch-strap-top { border-radius: 20px 20px 0 0; border-bottom: none; }
+  .watch-strap-bottom { border-radius: 0 0 20px 20px; border-top: none; }
+  .watch-bezel {
+    width: 310px; height: 370px; background: #020617; border: 5px solid #475569;
+    border-radius: 52px; padding: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    display: flex; flex-direction: column; position: relative; transition: transform 0.1s;
+  }
+  .watch-bezel.buzz { animation: shake 0.35s ease-in-out 2; border-color: var(--amber); }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .watch-screen {
+    background: var(--watch-bg); flex: 1; border-radius: 38px; padding: 16px;
+    display: flex; flex-direction: column; justify-content: space-between; overflow-y: auto;
+  }
+  .watch-screen.large-text { font-size: 1.12em; }
+  .watch-topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--muted);
+  }
+  .pill {
+    padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .pill-green { background: rgba(20,184,166,0.2); color: #5eead4; border: 1px solid var(--teal); }
+  .pill-amber { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid var(--amber); }
+  .pill-rose { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid var(--rose); }
+  .pill-blue { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid var(--blue); }
+
+  .watch-title { font-size: 16px; font-weight: 700; margin: 6px 0 4px; color: #fff; }
+  .watch-body { font-size: 13px; color: #cbd5e1; line-height: 1.4; }
+  .why-box {
+    background: rgba(255,255,255,0.05); border-left: 3px solid var(--teal);
+    padding: 7px 9px; border-radius: 6px; font-size: 11.5px; color: #e2e8f0; margin-top: 8px;
+  }
+  .uncertain-box {
+    background: rgba(245, 158, 11, 0.14); border: 1px dashed var(--amber);
+    padding: 6px 8px; border-radius: 6px; font-size: 11px; color: #fde68a; margin-top: 6px;
+  }
+  .action-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .w-btn {
+    border: none; border-radius: 10px; padding: 9px 4px; font-size: 12px; font-weight: 700;
+    cursor: pointer; text-align: center;
+  }
+  .w-accept { background: var(--teal); color: #042f2e; }
+  .w-modify { background: var(--amber); color: #451a03; }
+  .w-reject { background: #334155; color: #f8fafc; }
+
+  /* Beyond the screen panels */
+  .device-box {
+    background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  }
+  .badge-led {
+    width: 18px; height: 18px; border-radius: 50%; display: inline-block;
+    vertical-align: middle; margin-right: 8px; transition: all 0.3s;
+  }
+  .led-green { background: var(--teal); box-shadow: 0 0 12px var(--teal); }
+  .led-amber { background: var(--amber); box-shadow: 0 0 16px var(--amber); }
+  .led-purple { background: #a855f7; box-shadow: 0 0 16px #a855f7; }
+  .earpiece-bubble {
+    background: #1e293b; border-left: 3px solid var(--blue); padding: 10px;
+    border-radius: 8px; font-size: 12.5px; color: #e2e8f0; font-style: italic; min-height: 54px;
+  }
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .log-list {
+    font-size: 11.5px; color: var(--muted); max-height: 135px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .log-item { background: #0f172a; padding: 6px 8px; border-radius: 6px; border-left: 2px solid #475569; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>RetailPulse — Context-Aware Retail Sales Assistant</h1>
+    <span>CS1352 Interactive Multimodal Prototype | Persona: Fahad Al-Otaibi (Electronics Store)</span>
+  </div>
+  <div>
+    <span class="pill pill-green">HCAI Supertool: High Control + High Automation</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- LEFT: Wizard-of-Oz Triggers & Context Ladder -->
+  <div class="card">
+    <h2>1. Wizard-of-Oz Context Triggers</h2>
+    <div style="font-size:12px; color:var(--muted);">Simulate store context &amp; intervention ladder levels:</div>
+
+    <button class="btn" onclick="setQuietMode()">
+      Level 1: Quiet Store (Silent Logging)<br>
+      <span style="font-weight:400; font-size:11px; color:#94a3b8;">Low intervention; background counting only</span>
+    </button>
+
+    <button class="btn btn-amber" onclick="setAmbientMode()">
+      Level 2: Moderate Traffic (Ambient Cue)<br>
+      <span style="font-weight:400; font-size:11px; color:#fde68a;">Soft badge glow while Fahad is busy (no buzz)</span>
+    </button>
+
+    <button class="btn btn-primary" onclick="triggerScenario1()">
+      Level 3: Scenario 1 — Waiting Customers<br>
+      <span style="font-weight:400; font-size:11px; color:#ccfbf1;">TV Section (4 min wait) + Uncertainty (62%)</span>
+    </button>
+
+    <button class="btn btn-blue" onclick="triggerScenario2()">
+      Level 3: Scenario 2 — VIP Customer Alert<br>
+      <span style="font-weight:400; font-size:11px; color:#dbeafe;">Gaming Section (120Hz low stock) + Override</span>
+    </button>
+
+    <h2>2. Responsible Data &amp; Accessibility</h2>
+    <div class="toggle-row">
+      <span>VIP Bluetooth Opt-In Consent</span>
+      <input type="checkbox" id="consentToggle" checked onchange="toggleConsent()">
+    </div>
+    <div class="toggle-row">
+      <span>Strong Haptic &amp; Loud Earpiece</span>
+      <input type="checkbox" id="a11yToggle" onchange="toggleA11y()">
+    </div>
+    <div class="toggle-row">
+      <span>Constraint: Assisting Customer (DND)</span>
+      <input type="checkbox" id="dndToggle" onchange="toggleDnd()">
+    </div>
+    <button class="btn" style="font-size:12px; text-align:center;" onclick="openPrivacyScreen()">
+      Open Watch Privacy &amp; Accessibility View
+    </button>
+  </div>
+
+  <!-- CENTER: Smartwatch Interface -->
+  <div class="stage">
+    <div style="margin-bottom:10px; font-size:12px; color:var(--muted);">
+      Smartwatch UI (Tap buttons inside watch to test Human Control)
+    </div>
+    <div class="watch-strap-top"></div>
+    <div class="watch-bezel" id="watchBezel">
+      <div class="watch-screen" id="watchScreen">
+        <!-- Dynamic Content Rendered Here -->
+      </div>
+    </div>
+    <div class="watch-strap-bottom"></div>
+  </div>
+
+  <!-- RIGHT: Beyond-the-Screen Modalities & Audit Log -->
+  <div class="card">
+    <h2>3. Beyond-the-Screen Modalities</h2>
+
+    <div class="device-box">
+      <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">SMART BADGE (AMBIENT LED)</div>
+      <div>
+        <span class="badge-led led-green" id="badgeLed"></span>
+        <strong id="badgeText" style="font-size:13px;">Green — Quiet / Ready</strong>
+      </div>
+    </div>
+
+    <div class="device-box">
+      <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">EARPIECE AUDIO &amp; HAPTIC</div>
+      <div class="earpiece-bubble" id="earpieceText">
+        "System active. Silent logging mode."
+      </div>
+      <div style="font-size:11px; color:var(--teal); margin-top:6px;" id="hapticStatus">
+        Haptic Motor: Idle
+      </div>
+    </div>
+
+    <h2>4. System &amp; Failure-Recovery Log</h2>
+    <div class="log-list" id="eventLog">
+      <div class="log-item">[Init] RetailPulse initialized for Fahad Al-Otaibi.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let undoTimer = null;
+
+  function playTone(freq = 520, duration = 0.18) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const loud = document.getElementById('a11yToggle').checked;
+      osc.frequency.value = freq;
+      gain.gain.value = loud ? 0.35 : 0.12;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function buzzWatch(label) {
+    const bezel = document.getElementById('watchBezel');
+    bezel.classList.remove('buzz');
+    void bezel.offsetWidth;
+    bezel.classList.add('buzz');
+    const strong = document.getElementById('a11yToggle').checked;
+    document.getElementById('hapticStatus').textContent =
+      strong ? `Haptic Motor: STRONG DOUBLE-TAP (${label})` : `Haptic Motor: Gentle Buzz (${label})`;
+  }
+
+  function addLog(msg) {
+    const log = document.getElementById('eventLog');
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    const now = new Date().toTimeString().slice(0, 5);
+    item.textContent = `[${now}] ${msg}`;
+    log.prepend(item);
+  }
+
+  function setBadge(colorClass, text) {
+    const led = document.getElementById('badgeLed');
+    led.className = 'badge-led ' + colorClass;
+    document.getElementById('badgeText').textContent = text;
+  }
+
+  function setQuietMode() {
+    clearTimeout(undoTimer);
+    setBadge('led-green', 'Green — Quiet (Silent Logging)');
+    document.getElementById('earpieceText').textContent = '"Store traffic low. Silent logging active — no alerts."';
+    document.getElementById('hapticStatus').textContent = 'Haptic Motor: Idle (Intervention Level 1)';
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>09:42 PM</span><span class="pill pill-green">Level 1: Silent</span></div>
+      <div>
+        <div class="watch-title">Store Status: Quiet</div>
+        <div class="watch-body">Ceiling sensors logging foot traffic automatically. Zero waiting customers.</div>
+        <div class="why-box"><strong>Context:</strong> Low floor density. Intervention kept at Silent Logging to prevent alert fatigue.</div>
+      </div>
+      <button class="w-btn w-reject" style="width:100%;" onclick="openPrivacyScreen()">Data &amp; Accessibility Settings</button>
+    `;
+    addLog('Context switched to Quiet Store (Level 1: Silent Logging).');
+  }
+
+  function setAmbientMode() {
+    clearTimeout(undoTimer);
+    setBadge('led-amber', 'Soft Amber — Ambient Cue');
+    document.getElementById('earpieceText').textContent = '(Silent — Ambient badge glow only while Fahad is with a customer)';
+    document.getElementById('hapticStatus').textContent = 'Haptic Motor: Suppressed (Level 2 Ambient)';
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>09:45 PM</span><span class="pill pill-amber">Level 2: Ambient</span></div>
+      <div>
+        <div class="watch-title">Moderate Traffic</div>
+        <div class="watch-body">Audio section getting busy. Smart badge glowing softly without interrupting your conversation.</div>
+        <div class="why-box"><strong>Adaptive Rule:</strong> Low-urgency cue stays peripheral while you assist a shopper.</div>
+      </div>
+      <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">Back to Home</button>
+    `;
+    addLog('Context switched to Moderate Traffic (Level 2: Ambient Cue).');
+  }
+
+  function triggerScenario1() {
+    clearTimeout(undoTimer);
+    if (document.getElementById('dndToggle').checked) {
+      addLog('Constraint active: Held non-VIP alert while Fahad is assisting a customer.');
+    }
+    playTone(580, 0.2);
+    buzzWatch('Single Buzz');
+    setBadge('led-amber', 'Amber Pulse — TV Section Wait');
+    document.getElementById('earpieceText').textContent =
+      '"Two people waiting in the TV section for 4 minutes. Sarah is free nearby."';
+
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Zone B: TVs</span><span class="pill pill-amber">Level 3 Alert</span></div>
+      <div>
+        <div class="watch-title">Send Sarah to TVs?</div>
+        <div class="watch-body">2 shoppers waiting 4 mins. Sarah is free nearby.</div>
+        <div class="why-box"><strong>Why:</strong> 4-min dwell time detected; you are busy.</div>
+        <div class="uncertain-box"><strong>Uncertainty (62%):</strong> Shoppers may just be browsing specs without needing help.</div>
+      </div>
+      <div class="action-row">
+        <button class="w-btn w-accept" onclick="acceptScenario1()">Accept</button>
+        <button class="w-btn w-modify" onclick="modifyScenario1()">Modify</button>
+        <button class="w-btn w-reject" onclick="rejectFlow('TV Section')">Reject</button>
+      </div>
+    `;
+    addLog('Scenario 1 triggered: 2 customers waiting in TV section (Confidence: 62%).');
+  }
+
+  function acceptScenario1() {
+    playTone(740, 0.14);
+    setBadge('led-green', 'Green — Sarah Assigned');
+    document.getElementById('earpieceText').textContent = '"Confirmed. Sarah has been guided to the TV section."';
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Action Sent</span><span class="pill pill-green">Graduated Auto</span></div>
+      <div>
+        <div class="watch-title">Sarah Guided to TVs</div>
+        <div class="watch-body">Delegation sent to Sarah's watch. You remain focused on your current customer.</div>
+        <div class="why-box"><strong>Safety Control:</strong> Tap Undo within 5s if you prefer to handle them yourself.</div>
+      </div>
+      <button class="w-btn w-modify" style="width:100%;" onclick="undoScenario1()">Undo Delegation (5s)</button>
+    `;
+    addLog('Fahad tapped ACCEPT -> Sarah guided to TV section (Undo available).');
+    undoTimer = setTimeout(() => {
+      const btn = document.querySelector('#watchScreen .w-modify');
+      if (btn) btn.textContent = 'Delegation Completed';
+    }, 5000);
+  }
+
+  function undoScenario1() {
+    clearTimeout(undoTimer);
+    addLog('Fahad tapped UNDO -> Cancelled Sarah delegation.');
+    triggerScenario1();
+  }
+
+  function modifyScenario1() {
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Modify Plan</span><span class="pill pill-blue">Human Control</span></div>
+      <div>
+        <div class="watch-title">Choose Alternative</div>
+        <div class="watch-body">Select how to handle the TV section:</div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button class="w-btn w-accept" onclick="confirmCustom('Assign Omar instead of Sarah')">Assign Omar Instead</button>
+        <button class="w-btn w-modify" onclick="confirmCustom('I will go in 2 minutes')">I Will Go in 2 Mins</button>
+        <button class="w-btn w-reject" onclick="triggerScenario1()">Back</button>
+      </div>
+    `;
+  }
+
+  function triggerScenario2() {
+    clearTimeout(undoTimer);
+    const consent = document.getElementById('consentToggle').checked;
+    if (!consent) {
+      setBadge('led-green', 'Green — Privacy Protected');
+      document.getElementById('earpieceText').textContent = '"Customer Bluetooth Opt-In is OFF. No profile data accessed."';
+      document.getElementById('watchScreen').innerHTML = `
+        <div class="watch-topbar"><span>Gaming Zone</span><span class="pill pill-rose">Consent Off</span></div>
+        <div>
+          <div class="watch-title">Anonymous Shopper</div>
+          <div class="watch-body">VIP Bluetooth Opt-in is disabled. System respects privacy and shows no personal preferences.</div>
+        </div>
+        <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">OK</button>
+      `;
+      addLog('Scenario 2 blocked personal data because VIP Opt-In Consent is OFF.');
+      return;
+    }
+
+    playTone(660, 0.15);
+    setTimeout(() => playTone(820, 0.15), 180);
+    buzzWatch('Double-Tap VIP');
+    setBadge('led-purple', 'Purple Pulse — VIP in Gaming');
+    document.getElementById('earpieceText').textContent =
+      '"VIP customer in gaming section. Likes gaming screens. Only 2 of the 120Hz screens left."';
+
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Gaming Zone</span><span class="pill pill-blue">VIP Opt-In ✓</span></div>
+      <div>
+        <div class="watch-title">VIP: 120Hz Screens</div>
+        <div class="watch-body">Likes gaming monitors. Only <strong>2 units</strong> of 120Hz screens left in stock.</div>
+        <div class="why-box"><strong>Why:</strong> Online cart history + live inventory check (Opt-in consent verified).</div>
+      </div>
+      <div class="action-row">
+        <button class="w-btn w-accept" onclick="confirmCustom('Followed AI greeting + stock tip')">Accept</button>
+        <button class="w-btn w-modify" onclick="overrideScenario2()">Modify</button>
+        <button class="w-btn w-reject" onclick="rejectFlow('Gaming VIP')">Reject</button>
+      </div>
+    `;
+    addLog('Scenario 2 triggered: VIP detected in Gaming section (Opt-in verified).');
+  }
+
+  function overrideScenario2() {
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Modify / Override</span><span class="pill pill-amber">User Override</span></div>
+      <div>
+        <div class="watch-title">Override Approach</div>
+        <div class="watch-body">Customize your conversation strategy:</div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button class="w-btn w-modify" onclick="confirmCustom('Plan: 1. Low stock first, 2. Greet VIP')">1. Mention Low Stock First</button>
+        <button class="w-btn w-accept" onclick="confirmCustom('Override: Offered manual 10% bundle discount')">2. Override: Offer Bundle Discount</button>
+        <button class="w-btn w-reject" onclick="triggerScenario2()">Back</button>
+      </div>
+    `;
+  }
+
+  function confirmCustom(summary) {
+    playTone(760, 0.15);
+    setBadge('led-green', 'Green — Active Assistance');
+    document.getElementById('earpieceText').textContent = `"Updated: ${summary}."`;
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Confirmed</span><span class="pill pill-green">User in Control</span></div>
+      <div>
+        <div class="watch-title">Plan Updated</div>
+        <div class="watch-body">${summary}</div>
+        <div class="why-box"><strong>HCAI Principle:</strong> Human associate decided the final customer interaction.</div>
+      </div>
+      <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">Done</button>
+    `;
+    addLog(`User decision applied: ${summary}`);
+  }
+
+  function rejectFlow(zone) {
+    playTone(340, 0.22);
+    setBadge('led-green', 'Green — Alert Dismissed');
+    document.getElementById('earpieceText').textContent = `"Alert rejected. ${zone} notifications paused for 10 minutes."`;
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Failure Recovery</span><span class="pill pill-rose">Rejected</span></div>
+      <div>
+        <div class="watch-title">Alert Dismissed</div>
+        <div class="watch-body">Feedback logged to improve model accuracy. ${zone} alerts paused for 10 mins.</div>
+        <div class="why-box"><strong>Recovery Mode:</strong> Prevents repeated false alarms in this zone.</div>
+      </div>
+      <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">Return to Home</button>
+    `;
+    addLog(`Failure Recovery: Fahad REJECTED ${zone} alert -> Cooldown 10 mins activated.`);
+  }
+
+  function openPrivacyScreen() {
+    const consent = document.getElementById('consentToggle').checked ? 'ON' : 'OFF';
+    const a11y = document.getElementById('a11yToggle').checked ? 'HIGH' : 'Normal';
+    document.getElementById('watchScreen').innerHTML = `
+      <div class="watch-topbar"><span>Settings</span><span class="pill pill-blue">Control Center</span></div>
+      <div>
+        <div class="watch-title">Privacy &amp; Access</div>
+        <div class="watch-body">
+          • VIP Opt-In Data: <strong>${consent}</strong><br>
+          • Haptic &amp; Audio Boost: <strong>${a11y}</strong><br>
+          • Camera Storage: <strong>None (Live count only)</strong>
+        </div>
+      </div>
+      <button class="w-btn w-accept" style="width:100%;" onclick="setQuietMode()">Save &amp; Close</button>
+    `;
+  }
+
+  function toggleConsent() {
+    const state = document.getElementById('consentToggle').checked;
+    addLog(`VIP Bluetooth Opt-In Consent toggled ${state ? 'ON' : 'OFF'}.`);
+  }
+
+  function toggleA11y() {
+    const state = document.getElementById('a11yToggle').checked;
+    const screen = document.getElementById('watchScreen');
+    if (state) screen.classList.add('large-text');
+    else screen.classList.remove('large-text');
+    playTone(620, 0.15);
+    addLog(`Accessibility boost (Strong Haptic + Loud Audio + Large Text) ${state ? 'ENABLED' : 'DISABLED'}.`);
+  }
+
+  function toggleDnd() {
+    const state = document.getElementById('dndToggle').checked;
+    addLog(`Constraint Mode (Assisting Customer DND) ${state ? 'ENABLED' : 'DISABLED'}.`);
+  }
+
+  // Initialize home screen
+  setQuietMode();
+</script>
+</body>
+</html>
