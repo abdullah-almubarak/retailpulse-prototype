@@ -249,9 +249,13 @@
 
 <script>
   let undoTimer = null;
+  let queuedAlerts = [];
+  let currentQueuedNumber = null;
+  let totalQueuedBatch = 0;
 
   function renderWatch(html) {
-    const dndHeader = `<div class="dnd-banner">DND • Assisting Customer (Muted)</div>`;
+    const countText = queuedAlerts.length > 0 ? ` (${queuedAlerts.length} Queued)` : '';
+    const dndHeader = `<div class="dnd-banner">DND • Assisting Customer${countText}</div>`;
     document.getElementById('watchScreen').innerHTML = dndHeader + html;
   }
 
@@ -295,6 +299,24 @@
     document.getElementById('badgeText').textContent = text;
   }
 
+  function finishOrNext() {
+    clearTimeout(undoTimer);
+    if (queuedAlerts.length > 0) {
+      deliverNextQueuedAlert();
+    } else {
+      currentQueuedNumber = null;
+      totalQueuedBatch = 0;
+      setQuietMode();
+    }
+  }
+
+  function getNextButtonLabel(defaultText) {
+    if (queuedAlerts.length > 0) {
+      return `Next Queued Alert (${queuedAlerts.length} left)`;
+    }
+    return defaultText;
+  }
+
   function setQuietMode() {
     clearTimeout(undoTimer);
     setBadge('led-green', 'Green — Quiet (Silent Logging)');
@@ -324,41 +346,63 @@
         <div class="watch-body">Audio section getting busy. Smart badge glowing softly without interrupting your conversation.</div>
         <div class="why-box"><strong>Adaptive Rule:</strong> Low-urgency cue stays peripheral while you assist a shopper.</div>
       </div>
-      <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">Back to Home</button>
+      <button class="w-btn w-reject" style="width:100%;" onclick="finishOrNext()">${getNextButtonLabel('Back to Home')}</button>
     `);
     addLog('Context switched to Moderate Traffic (Level 2: Ambient Cue).');
   }
 
-  function triggerScenario1(forceShow = false) {
+  function deliverNextQueuedAlert() {
+    if (queuedAlerts.length === 0) {
+      currentQueuedNumber = null;
+      totalQueuedBatch = 0;
+      setQuietMode();
+      return;
+    }
+    const item = queuedAlerts.shift();
+    currentQueuedNumber = item.num;
+    triggerScenario1(true, item);
+  }
+
+  function triggerScenario1(fromQueue = false, queuedItem = null) {
     clearTimeout(undoTimer);
     const dnd = document.getElementById('dndToggle').checked;
 
-    if (dnd && !forceShow) {
-      setBadge('led-amber', 'Soft Amber — Alert Queued (DND)');
+    if (dnd && !fromQueue) {
+      const now = new Date().toTimeString().slice(0, 5);
+      const nextNum = queuedAlerts.length + 1;
+      queuedAlerts.push({ num: nextNum, time: now });
+      totalQueuedBatch = queuedAlerts.length;
+
+      setBadge('led-amber', `Soft Amber — ${queuedAlerts.length} Queued (DND)`);
       document.getElementById('earpieceText').textContent =
-        '(Muted — Non-VIP TV alert held silently while you assist a customer)';
-      document.getElementById('hapticStatus').textContent = 'Haptic Motor: Muted (DND Active)';
+        `(Muted — ${queuedAlerts.length} alert(s) held silently while you assist a customer)`;
+      document.getElementById('hapticStatus').textContent = `Haptic Motor: Muted (${queuedAlerts.length} Held)`;
       renderWatch(`
-        <div class="watch-topbar"><span>Zone B: TVs</span><span class="pill pill-rose">Queued (DND)</span></div>
+        <div class="watch-topbar"><span>Zone B: TVs</span><span class="pill pill-rose">${queuedAlerts.length} Held (DND)</span></div>
         <div>
-          <div class="watch-title">1 Alert Held Silently</div>
-          <div class="watch-body">TV section wait alert was muted so your customer conversation is not interrupted.</div>
+          <div class="watch-title">${queuedAlerts.length} Alert${queuedAlerts.length > 1 ? 's' : ''} Held Silently</div>
+          <div class="watch-body">Muted while you assist a customer. Turn off DND or tap below to review all ${queuedAlerts.length} alert(s).</div>
           <div class="why-box"><strong>Context Constraint:</strong> Assisting Customer mode active.</div>
         </div>
-        <button class="w-btn w-modify" style="width:100%;" onclick="triggerScenario1(true)">View Queued Alert</button>
+        <button class="w-btn w-modify" style="width:100%;" onclick="deliverNextQueuedAlert()">Review ${queuedAlerts.length} Queued</button>
       `);
-      addLog('DND Muted: Held non-VIP TV alert silently while Fahad is assisting a customer.');
+      addLog(`DND Muted: TV alert #${nextNum} queued silently (Total held: ${queuedAlerts.length}).`);
       return;
     }
 
+    const pillText = queuedItem
+      ? `Queued ${queuedItem.num}/${totalQueuedBatch}`
+      : 'Level 3 Alert';
+    const timeLabel = queuedItem ? `Held @ ${queuedItem.time}` : 'Zone B: TVs';
+
     playTone(580, 0.2);
-    buzzWatch('Single Buzz');
+    buzzWatch(queuedItem ? `Queued #${queuedItem.num}` : 'Single Buzz');
     setBadge('led-amber', 'Amber Pulse — TV Section Wait');
     document.getElementById('earpieceText').textContent =
       '"Two people waiting in the TV section for 4 minutes. Sarah is free nearby."';
 
     renderWatch(`
-      <div class="watch-topbar"><span>Zone B: TVs</span><span class="pill pill-amber">Level 3 Alert</span></div>
+      <div class="watch-topbar"><span>${timeLabel}</span><span class="pill pill-amber">${pillText}</span></div>
       <div>
         <div class="watch-title">Send Sarah to TVs?</div>
         <div class="watch-body">2 shoppers waiting 4 mins. Sarah is free nearby.</div>
@@ -371,13 +415,19 @@
         <button class="w-btn w-reject" onclick="rejectFlow('TV Section')">Reject</button>
       </div>
     `);
-    addLog('Scenario 1 triggered: 2 customers waiting in TV section (Confidence: 62%).');
+    addLog(queuedItem
+      ? `Delivered queued alert ${queuedItem.num}/${totalQueuedBatch} (from ${queuedItem.time}).`
+      : 'Scenario 1 triggered: 2 customers waiting in TV section (Confidence: 62%).');
   }
 
   function acceptScenario1() {
     playTone(740, 0.14);
     setBadge('led-green', 'Green — Sarah Assigned');
     document.getElementById('earpieceText').textContent = '"Confirmed. Sarah has been guided to the TV section."';
+    const nextBtn = queuedAlerts.length > 0
+      ? `<button class="w-btn w-accept" style="width:100%; margin-top:6px;" onclick="finishOrNext()">Next Queued Alert (${queuedAlerts.length} left)</button>`
+      : `<button class="w-btn w-reject" style="width:100%; margin-top:6px;" onclick="finishOrNext()">Done</button>`;
+
     renderWatch(`
       <div class="watch-topbar"><span>Action Sent</span><span class="pill pill-green">Graduated Auto</span></div>
       <div>
@@ -385,7 +435,10 @@
         <div class="watch-body">Delegation sent to Sarah's watch. You remain focused on your current customer.</div>
         <div class="why-box"><strong>Safety Control:</strong> Tap Undo within 5s if you prefer to handle them yourself.</div>
       </div>
-      <button class="w-btn w-modify" style="width:100%;" onclick="undoScenario1()">Undo Delegation (5s)</button>
+      <div>
+        <button class="w-btn w-modify" style="width:100%;" onclick="undoScenario1()">Undo Delegation (5s)</button>
+        ${nextBtn}
+      </div>
     `);
     addLog('Fahad tapped ACCEPT -> Sarah guided to TV section (Undo available).');
     undoTimer = setTimeout(() => {
@@ -397,7 +450,7 @@
   function undoScenario1() {
     clearTimeout(undoTimer);
     addLog('Fahad tapped UNDO -> Cancelled Sarah delegation.');
-    triggerScenario1(true);
+    triggerScenario1(true, currentQueuedNumber ? { num: currentQueuedNumber, time: 'Restored' } : null);
   }
 
   function modifyScenario1() {
@@ -410,7 +463,7 @@
       <div style="display:flex; flex-direction:column; gap:6px;">
         <button class="w-btn w-accept" onclick="confirmCustom('Assign Omar instead of Sarah')">Assign Omar Instead</button>
         <button class="w-btn w-modify" onclick="confirmCustom('I will go in 2 minutes')">I Will Go in 2 Mins</button>
-        <button class="w-btn w-reject" onclick="triggerScenario1(true)">Back</button>
+        <button class="w-btn w-reject" onclick="triggerScenario1(true, currentQueuedNumber ? { num: currentQueuedNumber, time: 'Restored' } : null)">Back</button>
       </div>
     `);
   }
@@ -427,7 +480,7 @@
           <div class="watch-title">Anonymous Shopper</div>
           <div class="watch-body">VIP Bluetooth Opt-in is disabled. System respects privacy and shows no personal preferences.</div>
         </div>
-        <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">OK</button>
+        <button class="w-btn w-reject" style="width:100%;" onclick="finishOrNext()">${getNextButtonLabel('OK')}</button>
       `);
       addLog('Scenario 2 blocked personal data because VIP Opt-In Consent is OFF.');
       return;
@@ -486,7 +539,7 @@
         <div class="watch-body">${summary}</div>
         <div class="why-box"><strong>HCAI Principle:</strong> Human associate decided the final customer interaction.</div>
       </div>
-      <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">Done</button>
+      <button class="w-btn w-reject" style="width:100%;" onclick="finishOrNext()">${getNextButtonLabel('Done')}</button>
     `);
     addLog(`User decision applied: ${summary}`);
   }
@@ -502,7 +555,7 @@
         <div class="watch-body">Feedback logged to improve model accuracy. ${zone} alerts paused for 10 mins.</div>
         <div class="why-box"><strong>Recovery Mode:</strong> Prevents repeated false alarms in this zone.</div>
       </div>
-      <button class="w-btn w-reject" style="width:100%;" onclick="setQuietMode()">Return to Home</button>
+      <button class="w-btn w-reject" style="width:100%;" onclick="finishOrNext()">${getNextButtonLabel('Return to Home')}</button>
     `);
     addLog(`Failure Recovery: Fahad REJECTED ${zone} alert -> Cooldown 10 mins activated.`);
   }
@@ -518,11 +571,11 @@
         <div class="watch-body">
 • VIP Opt-In Data: <strong>${consent}</strong><br>
 • Haptic &amp; Audio Boost: <strong>${a11y}</strong><br>
-• Assisting DND Mute: <strong>${dnd}</strong><br>
+• Assisting DND Mute: <strong>${dnd}</strong> (${queuedAlerts.length} queued)<br>
 • Camera Storage: <strong>None (Live count)</strong>
         </div>
       </div>
-      <button class="w-btn w-accept" style="width:100%;" onclick="setQuietMode()">Save &amp; Close</button>
+      <button class="w-btn w-accept" style="width:100%;" onclick="finishOrNext()">Save &amp; Close</button>
     `);
   }
 
@@ -547,12 +600,17 @@
       screen.classList.add('dnd-active');
       document.getElementById('earpieceText').textContent = '(DND Active — Non-VIP alerts muted while assisting customer)';
       document.getElementById('hapticStatus').textContent = 'Haptic Motor: Muted (DND Active)';
+      addLog('Constraint Mode (Assisting Customer DND) ENABLED.');
     } else {
       screen.classList.remove('dnd-active');
-      document.getElementById('earpieceText').textContent = '"DND disabled. Normal adaptive alerts resumed."';
-      document.getElementById('hapticStatus').textContent = 'Haptic Motor: Ready';
+      addLog(`Constraint Mode (Assisting Customer DND) DISABLED. Delivering ${queuedAlerts.length} queued alert(s).`);
+      if (queuedAlerts.length > 0) {
+        deliverNextQueuedAlert();
+      } else {
+        document.getElementById('earpieceText').textContent = '"DND disabled. Normal adaptive alerts resumed."';
+        document.getElementById('hapticStatus').textContent = 'Haptic Motor: Ready';
+      }
     }
-    addLog(`Constraint Mode (Assisting Customer DND) ${state ? 'ENABLED' : 'DISABLED'}.`);
   }
 
   // Initialize home screen
